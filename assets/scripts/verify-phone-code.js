@@ -231,9 +231,11 @@ $(document).ready(function () {
     if (continueBtn) {
       await waitForButtonEnabled('continue');
       await new Promise(function (r) { setTimeout(r, 1000); });
+      $('#cancel').hide();
       $('#attributeVerification > .buttons').css('display', 'flex');
       continueBtn.click();
       waitForElementVisible('#claimVerificationServerError').then(function () {
+        $('#attributeVerification > .buttons').css('display', 'none');
         var $err = $('#claimVerificationServerError');
         var errText = ($err.text() || '').toLowerCase();
         if (errText.indexOf('already exists') !== -1 || errText.indexOf('specified id') !== -1) {
