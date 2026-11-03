@@ -87,7 +87,7 @@ $(document).ready(function () {
         observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    // "Already have an account? / Sign in to your account" — mirrors the sign-in
+    // "Already have an account? / Log in to your account" — mirrors the sign-in
     // screen's "Don't have an account?" separator+link (see signin.js). Clicking
     // it re-issues the authorize URL without flow_hint (navigateToSignIn, shared.js),
     // which always restarts the journey at the sign-in first screen (Sub.Login).
@@ -104,7 +104,7 @@ $(document).ready(function () {
         link.id = 'signInLink';
         link.href = '#';
         link.className = 'link';
-        link.textContent = 'Sign in to your account';
+        link.textContent = 'Log in to your account';
         link.style.display = 'block';
         link.style.textAlign = 'center';
         link.addEventListener('click', function (e) {
@@ -190,6 +190,40 @@ $(document).ready(function () {
 
     suppressB2CPatternError();
 
+    // The account-exists pre-check runs server-side (AAD-CheckEmailExists on submit), so the
+    // button can only be disabled once its error comes back. Matches the localized
+    // UserMessageIfClaimsTransformationBooleanValueIsNotEqual text on ux.collect_identifier.signup.
+    var ACCOUNT_EXISTS_TEXT = 'already in use';
+
+    function isAccountExistsErrorShown() {
+        var shown = false;
+        $('.error.pageLevel, #claimVerificationServerError').each(function () {
+            if ($(this).is(':visible') && $(this).text().toLowerCase().indexOf(ACCOUNT_EXISTS_TEXT) !== -1) {
+                shown = true;
+            }
+        });
+        return shown;
+    }
+
+    function syncContinueWithAccountExists() {
+        if (isAccountExistsErrorShown()) {
+            $('#continue').prop('disabled', true).attr('aria-disabled', 'true');
+        }
+    }
+
+    new MutationObserver(syncContinueWithAccountExists).observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['style', 'class']
+    });
+
+    // Editing the email/phone is the only way out of the "in use" state: re-enable and clear.
+    $(document).on('input', '#email, #email-display', function () {
+        $('#continue').prop('disabled', false).removeAttr('aria-disabled');
+    });
+
     $('#continue').on('click', function (e) {
         clearError();
         var emailInput = document.getElementById('email');
@@ -214,7 +248,7 @@ $(document).ready(function () {
                     showError('Please enter a valid email address.');
                     return false;
                 }
-                try { sessionStorage.setItem('b2c_collected_email', value); } catch(ex) {}
+                try { sessionStorage.setItem('b2c_collected_email', value); } catch (ex) { }
             }
         }
         $('#simplemodal-data #verifying_blurb').hide();
