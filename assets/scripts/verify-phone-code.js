@@ -23,7 +23,7 @@ $(document).ready(function () {
   // setting display:none on the element would make success undetectable and stall the auto-advance.
   (function hideChangeClaims() {
     var style = document.createElement('style');
-    style.textContent = '#phoneVerificationControl_but_change_claims { display: none !important; }';
+    style.textContent = '#phoneVerificationControl_but_change_claims, #phoneVerificationControlCustomOtp_but_change_claims { display: none !important; }';
     document.head.appendChild(style);
   })();
 
@@ -32,7 +32,7 @@ $(document).ready(function () {
   function startResendTimer() {
     if (resendTimerInterval) clearInterval(resendTimerInterval);
 
-    var $btn = $('#phoneVerificationControl_but_send_new_code');
+    var $btn = $('#phoneVerificationControl_but_send_new_code, #phoneVerificationControlCustomOtp_but_send_new_code');
     var label = $btn.text().replace(/\s*\(\d+s\)$/, '').trim() || 'Resend code';
     var remaining = 60;
 
@@ -122,8 +122,8 @@ $(document).ready(function () {
     });
   }
 
-  $(document).on('click', '#phoneVerificationControl_but_send_code', async function () {
-    await waitForElementVisible('.verificationCode_li');
+  $(document).on('click', '#phoneVerificationControl_but_send_code, #phoneVerificationControlCustomOtp_but_send_code', async function () {
+    await waitForElementVisible('.verificationCode_li, .otpCode_li');
 
     $('#api').show();
     const introMessage = window?.SA_FIELDS.AttributeFields[0]?.DISPLAY_CONTROL_CONTENT?.intro_msg;
@@ -136,15 +136,15 @@ $(document).ready(function () {
     startResendTimer();
   });
 
-  $(document).on('click', '#phoneVerificationControl_but_send_new_code', function () {
+  $(document).on('click', '#phoneVerificationControl_but_send_new_code, #phoneVerificationControlCustomOtp_but_send_new_code', function () {
     startResendTimer();
   });
 
   (function blockEmptyCodeVerify() {
     document.addEventListener('click', function (e) {
-      var btn = document.getElementById('phoneVerificationControl_but_verify_code');
+      var btn = document.querySelector('#phoneVerificationControl_but_verify_code, #phoneVerificationControlCustomOtp_but_verify_code');
       if (e.target === btn || (btn && btn.contains(e.target))) {
-        var codeInput = document.getElementById('verificationCode');
+        var codeInput = document.querySelector('#verificationCode, #otpCode');
         if (!codeInput || !codeInput.value.trim()) {
           e.stopImmediatePropagation();
           e.preventDefault();
@@ -162,11 +162,11 @@ $(document).ready(function () {
   })();
 
   function checkVerificationState() {
-    var changeBtn = document.getElementById('phoneVerificationControl_but_change_claims');
+    var changeBtn = document.querySelector('#phoneVerificationControl_but_change_claims, #phoneVerificationControlCustomOtp_but_change_claims');
     if (changeBtn && changeBtn.style.display !== 'none' && changeBtn.getAttribute('aria-hidden') !== 'true') {
       return 'success';
     }
-    var errorEl = document.getElementById('phoneVerificationControl_error_message');
+    var errorEl = document.querySelector('#phoneVerificationControl_error_message, #phoneVerificationControlCustomOtp_error_message');
     if (errorEl && errorEl.style.display !== 'none' && errorEl.textContent.trim()) {
       return 'error';
     }
@@ -208,8 +208,8 @@ $(document).ready(function () {
     });
   }
 
-  $(document).on('click', '#phoneVerificationControl_but_verify_code', async function () {
-    var codeValue = $('#verificationCode').val();
+  $(document).on('click', '#phoneVerificationControl_but_verify_code, #phoneVerificationControlCustomOtp_but_verify_code', async function () {
+    var codeValue = $('#verificationCode, #otpCode').val();
     if (!codeValue || !codeValue.trim()) {
       return;
     }
@@ -217,15 +217,15 @@ $(document).ready(function () {
     var result = await waitForVerificationResult();
 
     if (result === 'error') {
-      $('#phoneVerificationControl').removeClass('none');
-      $('.phoneVerificationCode_li').removeClass('none');
+      $('#phoneVerificationControl, #phoneVerificationControlCustomOtp').removeClass('none');
+      $('.phoneVerificationCode_li, .otpCode_li').removeClass('none');
       return;
     }
 
-    $('#phoneVerificationControl_success_message').hide();
-    $('.phoneVerificationCode_li').addClass('none');
-    $('#phoneVerificationControl').addClass('none');
-    $('.phone_li').addClass('none');
+    $('#phoneVerificationControl_success_message, #phoneVerificationControlCustomOtp_success_message').hide();
+    $('.phoneVerificationCode_li, .otpCode_li').addClass('none');
+    $('#phoneVerificationControl, #phoneVerificationControlCustomOtp').addClass('none');
+    $('.phone_li, .phoneNumberReadOnly_li').addClass('none');
 
     var continueBtn = document.getElementById('continue');
     if (continueBtn) {
@@ -242,9 +242,9 @@ $(document).ready(function () {
           $err.text('An account already exists with this phone number.');
         }
         $('#api').show();
-        $('#phoneVerificationControl').removeClass('none');
-        $('.phoneVerificationCode_li').removeClass('none');
-        $('.phone_li').removeClass('none');
+        $('#phoneVerificationControl, #phoneVerificationControlCustomOtp').removeClass('none');
+        $('.phoneVerificationCode_li, .otpCode_li').removeClass('none');
+        $('.phone_li, .phoneNumberReadOnly_li').removeClass('none');
       });
     }
   });
@@ -255,7 +255,7 @@ $(document).ready(function () {
   // so we wait for it before auto-sending — otherwise the one-shot check below would miss it.
   function waitForPhoneValue() {
     return new Promise((resolve) => {
-      if ($('#phone').val().trim() !== '') {
+      if ($('#phone, #phoneNumberReadOnly').val().trim() !== '') {
         resolve(true);
         return;
       }
@@ -271,7 +271,7 @@ $(document).ready(function () {
       };
 
       const check = () => {
-        if ($('#phone').val().trim() !== '') done(true);
+        if ($('#phone, #phoneNumberReadOnly').val().trim() !== '') done(true);
       };
 
       const pollInterval = setInterval(check, 100);
@@ -286,10 +286,10 @@ $(document).ready(function () {
     });
   }
 
-  waitForElementVisible('#phoneVerificationControl_but_send_code').then(async () => {
+  waitForElementVisible('#phoneVerificationControl_but_send_code, #phoneVerificationControlCustomOtp_but_send_code').then(async () => {
     const hasPhone = await waitForPhoneValue();
     if (hasPhone) {
-      $('#phoneVerificationControl_but_send_code').click();
+      $('#phoneVerificationControl_but_send_code, #phoneVerificationControlCustomOtp_but_send_code').click();
     }
   });
 });

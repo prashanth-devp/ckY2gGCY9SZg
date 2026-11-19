@@ -32,13 +32,13 @@
     // with an inline `display:none` (not the `.none` class), so we must test real
     // visibility (offsetParent is null when the element or an ancestor is hidden);
     // a `:not(.none)` check false-matches the hidden row and bails before filling.
-    var codeLi = document.querySelector('.verificationCode_li');
+    var codeLi = document.querySelector('.verificationCode_li, .otpCode_li');
     if (codeLi && codeLi.offsetParent !== null) {
       clearInterval(timer);
       return;
     }
 
-    var phone = document.getElementById('phone');
+    var phone = document.querySelector('#phone, #phoneNumberReadOnly');
     if (phone && phone.value !== e164) {
       setNativeValue(phone, e164);
     }
@@ -73,7 +73,7 @@
 
   function visibleErrorText() {
     var els = [
-      document.getElementById('phoneVerificationControl_error_message'),
+      document.querySelector('#phoneVerificationControl_error_message, #phoneVerificationControlCustomOtp_error_message'),
       document.querySelector('.pageLevel .error'),
     ];
     for (var i = 0; i < els.length; i++) {
@@ -100,7 +100,7 @@
   // stage is over, so we stop watching (any later verify errors — wrong code,
   // account-not-found — stay on this page, as they should).
   successObserver = new MutationObserver(function () {
-    var codeLi = document.querySelector('.verificationCode_li');
+    var codeLi = document.querySelector('.verificationCode_li, .otpCode_li');
     if (codeLi && codeLi.offsetParent !== null) stopWatching();
   });
   successObserver.observe(document.body, observeConfig);
