@@ -307,10 +307,55 @@ $(document).ready(function () {
     });
   }
 
+  // Record when B2C actually fires the phone control's SendCode request. A click on the Send
+  // button only counts if this request goes out - B2C ignores the click if it lands before its
+  // display-control handlers are bound, which leaves the page on the "Send verification code"
+  // screen with no error.
+  var sendCodeRequested = false;
+  (function watchSendCodeRequests() {
+    var XHR = window.XMLHttpRequest;
+    if (!XHR || !XHR.prototype || XHR.prototype.opalPhoneSendCodeHooked) return;
+    XHR.prototype.opalPhoneSendCodeHooked = true;
+    var originalOpen = XHR.prototype.open;
+    XHR.prototype.open = function (method, url) {
+      var value = String(url || '');
+      if (/DisplayControlAction/i.test(value) && /SendCode/i.test(value) && /phoneVerificationControl/i.test(value)) {
+        sendCodeRequested = true;
+      }
+      return originalOpen.apply(this, arguments);
+    };
+  })();
+
+  function sendStepStarted() {
+    return (
+      sendCodeRequested ||
+      $('.verificationCode_li').is(':visible') ||
+      checkVerificationState() === 'error'
+    );
+  }
+
+  // Auto-send the code. When the phone is prefilled server-side (phone signup) this used to
+  // click the instant the button appeared, which could land before B2C bound its handler, and
+  // there was no retry. Give B2C a moment, then re-click until the SendCode request goes out.
+  var AUTO_SEND_MAX_ATTEMPTS = 5;
+  var AUTO_SEND_RETRY_MS = 1000;
+
+  function autoSendCode(attempt) {
+    if (sendStepStarted()) return;
+    var $btn = $('#phoneVerificationControl_but_send_code');
+    if (!$btn.length || attempt > AUTO_SEND_MAX_ATTEMPTS) return;
+    $btn.click();
+    setTimeout(function () {
+      autoSendCode(attempt + 1);
+    }, AUTO_SEND_RETRY_MS);
+  }
+
   waitForElementVisible('#phoneVerificationControl_but_send_code').then(async () => {
     const hasPhone = await waitForPhoneValue();
     if (hasPhone) {
-      $('#phoneVerificationControl_but_send_code').click();
+      setTimeout(function () {
+        autoSendCode(1);
+      }, 300);
     }
   });
 });
