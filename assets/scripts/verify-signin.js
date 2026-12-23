@@ -839,41 +839,6 @@ $(document).ready(function () {
     return value && value.indexOf('@') > -1;
   }
 
-  // Set once B2C fires the phone control's SendCode request, i.e. once a click really sent.
-  var phoneSendCodeRequested = false;
-  (function watchPhoneSendCode() {
-    var XHR = window.XMLHttpRequest;
-    if (!XHR || !XHR.prototype || XHR.prototype.opalPhoneSendCodeWatched) return;
-    XHR.prototype.opalPhoneSendCodeWatched = true;
-    var originalOpen = XHR.prototype.open;
-    XHR.prototype.open = function (method, url) {
-      var value = String(url || '');
-      if (/DisplayControlAction/i.test(value) && /SendCode/i.test(value) && /phoneVerificationControl/i.test(value)) {
-        phoneSendCodeRequested = true;
-      }
-      return originalOpen.apply(this, arguments);
-    };
-  })();
-
-  // A click that lands before B2C binds its display-control handler is silently ignored, so
-  // re-click (max 5, 1s apart) until the SendCode request goes out or the code step / an error shows.
-  function autoSendPhoneCode(attempt) {
-    var $error = $('[id^="phoneVerificationControl"][id$="_error_message"]');
-    if (
-      phoneSendCodeRequested ||
-      $('.verificationCode_li').is(':visible') ||
-      ($error.is(':visible') && $error.text().trim())
-    ) {
-      return;
-    }
-    var $btn = $(PHONE.sendCode);
-    if (!$btn.length || attempt > 5) return;
-    $btn.click();
-    setTimeout(function () {
-      autoSendPhoneCode(attempt + 1);
-    }, 1000);
-  }
-
   function handlePhoneVerificationSkip() {
     var $phone = $('#phone');
     var phoneValue = ($phone.val() || '').trim();
@@ -913,7 +878,7 @@ $(document).ready(function () {
       $('.phone_li').addClass('none');
       $('.intro').addClass('none');
       setTimeout(function () {
-        autoSendPhoneCode(1);
+        $(PHONE.sendCode).click();
       }, 300);
       waitForButtonEnabled('continue').then(function (button) {
         setTimeout(function () {
@@ -947,29 +912,11 @@ $(document).ready(function () {
     });
   }
 
-  // The phone Send button is inserted before B2C fills #phone from the {Claim:phone} default,
-  // so reading the value the moment the button appears saw '' on phone signup and took the
-  // "no phone" path (spinner, then the page with a manual "Send verification code" button).
-  // Wait briefly for the value before deciding.
-  function waitForPhoneValue(timeoutMs) {
-    return new Promise(function (resolve) {
-      var started = Date.now();
-      (function check() {
-        var value = ($('#phone').val() || '').trim();
-        if (value || Date.now() - started >= timeoutMs) {
-          resolve(value);
-          return;
-        }
-        setTimeout(check, 100);
-      })();
-    });
-  }
-
   waitForElement(PHONE.sendCode).then(function () {
     var emailControl = document.querySelector(EMAIL.control);
     var emailVisible = emailControl && $(emailControl).is(':visible');
     if (!emailVisible) {
-      waitForPhoneValue(3000).then(handlePhoneVerificationSkip);
+      handlePhoneVerificationSkip();
     }
   });
 
