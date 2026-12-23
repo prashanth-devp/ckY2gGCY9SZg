@@ -1,6 +1,21 @@
 $(document).ready(function () {
   window.CONTENT.verifying_blurb = '';
 
+  // Bug 269314: this script serves two verification controls. Phone sign-in / MFA pages use the
+  // Azure MFA control (phoneVerificationControl: #phone, #verificationCode). Phone sign-up in
+  // QA uses the custom REST OTP control (phoneVerificationControlCustomOtp: #phoneNumberReadOnly,
+  // #otpCode, REST-SendSMSOTP / REST-ValidateSMSOTP). Every lookup goes through these so both
+  // work - keying on only the MFA ids left signup with no auto-send and a dead Enter key.
+  var CONTROL_IDS = ['phoneVerificationControl', 'phoneVerificationControlCustomOtp'];
+  function ctl(suffix) {
+    return CONTROL_IDS.map(function (id) { return '#' + id + (suffix || ''); }).join(', ');
+  }
+  var CONTROL = ctl('');
+  var CODE_INPUT = '#verificationCode, #otpCode';
+  var CODE_LI = '.verificationCode_li, .otpCode_li';
+  var PHONE_INPUT = '#phone, #phoneNumberReadOnly';
+  var PHONE_LI = '.phone_li, .phoneNumberReadOnly_li';
+
   (function preventApiHide() {
     var apiEl = document.getElementById('api');
     if (!apiEl) return;
@@ -23,7 +38,7 @@ $(document).ready(function () {
   // setting display:none on the element would make success undetectable and stall the auto-advance.
   (function hideChangeClaims() {
     var style = document.createElement('style');
-    style.textContent = '#phoneVerificationControl_but_change_claims { display: none !important; }';
+    style.textContent = ctl('_but_change_claims') + ' { display: none !important; }';
     document.head.appendChild(style);
   })();
 
@@ -32,7 +47,7 @@ $(document).ready(function () {
   function startResendTimer() {
     if (resendTimerInterval) clearInterval(resendTimerInterval);
 
-    var $btn = $('#phoneVerificationControl_but_send_new_code');
+    var $btn = $(ctl('_but_send_new_code'));
     var label = $btn.text().replace(/\s*\(\d+s\)$/, '').trim() || 'Resend code';
     var remaining = 60;
 
@@ -122,12 +137,14 @@ $(document).ready(function () {
     });
   }
 
-  $(document).on('click', '#phoneVerificationControl_but_send_code', async function () {
-    await waitForElementVisible('.verificationCode_li');
+  $(document).on('click', ctl('_but_send_code'), async function () {
+    await waitForElementVisible(CODE_LI);
 
     $('#api').show();
     const introMessage = window?.SA_FIELDS.AttributeFields[0]?.DISPLAY_CONTROL_CONTENT?.intro_msg;
-    if (introMessage) {
+    // B2C's built-in intro ("Verification is necessary. Please click Send button.") makes no sense
+    // as a heading once the code has already been sent - keep the page's own heading in that case.
+    if (introMessage && !/verification is necessary/i.test(introMessage)) {
       $('#api h1').text(introMessage);
     }
 
@@ -136,15 +153,15 @@ $(document).ready(function () {
     startResendTimer();
   });
 
-  $(document).on('click', '#phoneVerificationControl_but_send_new_code', function () {
+  $(document).on('click', ctl('_but_send_new_code'), function () {
     startResendTimer();
   });
 
   (function blockEmptyCodeVerify() {
     document.addEventListener('click', function (e) {
-      var btn = document.getElementById('phoneVerificationControl_but_verify_code');
+      var btn = document.querySelector(ctl('_but_verify_code'));
       if (e.target === btn || (btn && btn.contains(e.target))) {
-        var codeInput = document.getElementById('verificationCode');
+        var codeInput = document.querySelector(CODE_INPUT);
         if (!codeInput || !codeInput.value.trim()) {
           e.stopImmediatePropagation();
           e.preventDefault();
@@ -162,11 +179,11 @@ $(document).ready(function () {
   })();
 
   function checkVerificationState() {
-    var changeBtn = document.getElementById('phoneVerificationControl_but_change_claims');
+    var changeBtn = document.querySelector(ctl('_but_change_claims'));
     if (changeBtn && changeBtn.style.display !== 'none' && changeBtn.getAttribute('aria-hidden') !== 'true') {
       return 'success';
     }
-    var errorEl = document.getElementById('phoneVerificationControl_error_message');
+    var errorEl = document.querySelector(ctl('_error_message'));
     if (errorEl && errorEl.style.display !== 'none' && errorEl.textContent.trim()) {
       return 'error';
     }
@@ -218,10 +235,10 @@ $(document).ready(function () {
   async function advanceAfterVerified() {
     if (continueInFlight) return;
 
-    $('#phoneVerificationControl_success_message').hide();
-    $('.phoneVerificationCode_li').addClass('none');
-    $('#phoneVerificationControl').addClass('none');
-    $('.phone_li').addClass('none');
+    $(ctl('_success_message')).hide();
+    $(CODE_LI + ', .phoneVerificationCode_li').addClass('none');
+    $(CONTROL).addClass('none');
+    $(PHONE_LI).addClass('none');
 
     var continueBtn = document.getElementById('continue');
     if (!continueBtn) return;
@@ -241,14 +258,14 @@ $(document).ready(function () {
         $err.text('An account already exists with this phone number.');
       }
       $('#api').show();
-      $('#phoneVerificationControl').removeClass('none');
-      $('.phoneVerificationCode_li').removeClass('none');
-      $('.phone_li').removeClass('none');
+      $(CONTROL).removeClass('none');
+      $(CODE_LI + ', .phoneVerificationCode_li').removeClass('none');
+      $(PHONE_LI).removeClass('none');
     });
   }
 
-  $(document).on('click', '#phoneVerificationControl_but_verify_code', async function () {
-    var codeValue = $('#verificationCode').val();
+  $(document).on('click', ctl('_but_verify_code'), async function () {
+    var codeValue = $(CODE_INPUT).val();
     if (!codeValue || !codeValue.trim()) {
       return;
     }
@@ -256,8 +273,8 @@ $(document).ready(function () {
     var result = await waitForVerificationResult();
 
     if (result === 'error') {
-      $('#phoneVerificationControl').removeClass('none');
-      $('.phoneVerificationCode_li').removeClass('none');
+      $(CONTROL).removeClass('none');
+      $(CODE_LI + ', .phoneVerificationCode_li').removeClass('none');
       return;
     }
 
@@ -298,13 +315,16 @@ $(document).ready(function () {
       return;
     }
 
-    var verifyBtn = document.getElementById('phoneVerificationControl_but_verify_code');
+    var verifyBtn = document.querySelector(ctl('_but_verify_code'));
     if (isVisible(verifyBtn)) {
+      // Blocking Enter's default action also stops the browser's "change" on the input, so B2C
+      // could still see the field as empty. Fire it ourselves before pressing Verify.
+      $(e.target).trigger('input').trigger('change');
       verifyBtn.click();
       return;
     }
 
-    var sendBtn = document.getElementById('phoneVerificationControl_but_send_code');
+    var sendBtn = document.querySelector(ctl('_but_send_code'));
     if (isVisible(sendBtn)) {
       sendBtn.click();
     }
@@ -320,7 +340,7 @@ $(document).ready(function () {
   // so we wait for it before auto-sending — otherwise the one-shot check below would miss it.
   function waitForPhoneValue() {
     return new Promise((resolve) => {
-      if ($('#phone').val().trim() !== '') {
+      if (($(PHONE_INPUT).val() || '').trim() !== '') {
         resolve(true);
         return;
       }
@@ -336,7 +356,7 @@ $(document).ready(function () {
       };
 
       const check = () => {
-        if ($('#phone').val().trim() !== '') done(true);
+        if (($(PHONE_INPUT).val() || '').trim() !== '') done(true);
       };
 
       const pollInterval = setInterval(check, 100);
@@ -351,10 +371,10 @@ $(document).ready(function () {
     });
   }
 
-  waitForElementVisible('#phoneVerificationControl_but_send_code').then(async () => {
+  waitForElementVisible(ctl('_but_send_code')).then(async () => {
     const hasPhone = await waitForPhoneValue();
     if (hasPhone) {
-      $('#phoneVerificationControl_but_send_code').click();
+      $(ctl('_but_send_code')).first().click();
     }
   });
 });
