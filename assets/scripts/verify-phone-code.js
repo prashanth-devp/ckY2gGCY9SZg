@@ -243,6 +243,31 @@ $(document).ready(function () {
       return;
     }
 
+    continueAfterVerified();
+  });
+
+  // Advance once B2C reports the code verified, however verification was triggered. Previously
+  // this only ran from the Verify-button click handler above, which could miss success: an error
+  // left over from an earlier wrong code made waitForVerificationResult() resolve 'error'
+  // immediately, so when the real success arrived nothing advanced and the page sat on
+  // "The code has been verified" with B2C's Change button. Guarded so it runs once per success.
+  var continueInProgress = false;
+
+  new MutationObserver(function () {
+    if (!continueInProgress && checkVerificationState() === 'success') {
+      continueAfterVerified();
+    }
+  }).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['style', 'class', 'aria-hidden'],
+  });
+
+  async function continueAfterVerified() {
+    if (continueInProgress) return;
+    continueInProgress = true;
+
     $('#phoneVerificationControl_success_message').hide();
     $('.phoneVerificationCode_li').addClass('none');
     $('#phoneVerificationControl').addClass('none');
@@ -266,9 +291,10 @@ $(document).ready(function () {
         $('#phoneVerificationControl').removeClass('none');
         $('.phoneVerificationCode_li').removeClass('none');
         $('.phone_li').removeClass('none');
+        continueInProgress = false;
       });
     }
-  });
+  }
 
   // Resolves true once #phone has a value, false after a short timeout. On pages where the
   // phone is prefilled server-side (from the claim) this resolves immediately; on phone
