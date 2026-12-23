@@ -70,7 +70,7 @@ $(document).ready(function () {
     return $('[id^="emailVerificationControl"][id$="' + suffix + '"]');
   }
 
-   // Bug 252397: B2C puts a "Change" button on the verified card. It only resets the claim, and
+  // Bug 252397: B2C puts a "Change" button on the verified card. It only resets the claim, and
   // revealCodeStep has already hidden the email row by then, so there is nothing left to change -
   // take it off the page. Only a button still labelled "Change" is hidden, so the "Back" that
   // passwordless-back.js makes out of this same element (verifyMFAEmailPasswordless only) is left
@@ -608,7 +608,7 @@ $(document).ready(function () {
       $passwordInput.css('paddingRight', '36px');
 
       var $eyeIcon = $('<img>', {
-        src: 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye-off.svg',
+        src: 'https://opaleyes.com/adb2c/assets/images/eye-off.svg',
         alt: 'Toggle visibility',
       }).css({
         position: 'absolute',
@@ -628,8 +628,8 @@ $(document).ready(function () {
         $eyeIcon.attr(
           'src',
           visible
-            ? 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye.svg'
-            : 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye-off.svg',
+            ? 'https://opaleyes.com/adb2c/assets/images/eye.svg'
+            : 'https://opaleyes.com/adb2c/assets/images/eye-off.svg',
         );
       });
 
@@ -684,17 +684,14 @@ $(document).ready(function () {
     var rePassword = $('.reenterPassword_li');
     var newPassword = $('.newPassword_li');
 
-    if (!rePassword.length || !newPassword.length) {
-      continueAfterVerification();
-      return;
-    }
+    if (!rePassword.length || !newPassword.length) return;
     if (rePassword.is(':visible')) return;
 
     emailVerificationConfirmed = true;
 
     otpControl('_success_message').hide();
     $('#otp-sent-at').remove();
-    $('.verificationCode_li').addClass('none');
+    $('.emailVerificationCode_li').addClass('none');
     $(EMAIL.control).addClass('none');
     $('.email_li').addClass('none');
     applyPasswordStepCopy();
@@ -842,6 +839,41 @@ $(document).ready(function () {
     return value && value.indexOf('@') > -1;
   }
 
+  // Set once B2C fires the phone control's SendCode request, i.e. once a click really sent.
+  var phoneSendCodeRequested = false;
+  (function watchPhoneSendCode() {
+    var XHR = window.XMLHttpRequest;
+    if (!XHR || !XHR.prototype || XHR.prototype.opalPhoneSendCodeWatched) return;
+    XHR.prototype.opalPhoneSendCodeWatched = true;
+    var originalOpen = XHR.prototype.open;
+    XHR.prototype.open = function (method, url) {
+      var value = String(url || '');
+      if (/DisplayControlAction/i.test(value) && /SendCode/i.test(value) && /phoneVerificationControl/i.test(value)) {
+        phoneSendCodeRequested = true;
+      }
+      return originalOpen.apply(this, arguments);
+    };
+  })();
+
+  // A click that lands before B2C binds its display-control handler is silently ignored, so
+  // re-click (max 5, 1s apart) until the SendCode request goes out or the code step / an error shows.
+  function autoSendPhoneCode(attempt) {
+    var $error = $('[id^="phoneVerificationControl"][id$="_error_message"]');
+    if (
+      phoneSendCodeRequested ||
+      $('.verificationCode_li').is(':visible') ||
+      ($error.is(':visible') && $error.text().trim())
+    ) {
+      return;
+    }
+    var $btn = $(PHONE.sendCode);
+    if (!$btn.length || attempt > 5) return;
+    $btn.click();
+    setTimeout(function () {
+      autoSendPhoneCode(attempt + 1);
+    }, 1000);
+  }
+
   function handlePhoneVerificationSkip() {
     var $phone = $('#phone');
     var phoneValue = ($phone.val() || '').trim();
@@ -881,7 +913,7 @@ $(document).ready(function () {
       $('.phone_li').addClass('none');
       $('.intro').addClass('none');
       setTimeout(function () {
-        $(PHONE.sendCode).click();
+        autoSendPhoneCode(1);
       }, 300);
       waitForButtonEnabled('continue').then(function (button) {
         setTimeout(function () {
@@ -915,11 +947,29 @@ $(document).ready(function () {
     });
   }
 
+  // The phone Send button is inserted before B2C fills #phone from the {Claim:phone} default,
+  // so reading the value the moment the button appears saw '' on phone signup and took the
+  // "no phone" path (spinner, then the page with a manual "Send verification code" button).
+  // Wait briefly for the value before deciding.
+  function waitForPhoneValue(timeoutMs) {
+    return new Promise(function (resolve) {
+      var started = Date.now();
+      (function check() {
+        var value = ($('#phone').val() || '').trim();
+        if (value || Date.now() - started >= timeoutMs) {
+          resolve(value);
+          return;
+        }
+        setTimeout(check, 100);
+      })();
+    });
+  }
+
   waitForElement(PHONE.sendCode).then(function () {
     var emailControl = document.querySelector(EMAIL.control);
     var emailVisible = emailControl && $(emailControl).is(':visible');
     if (!emailVisible) {
-      handlePhoneVerificationSkip();
+      waitForPhoneValue(3000).then(handlePhoneVerificationSkip);
     }
   });
 
@@ -957,7 +1007,7 @@ $(document).ready(function () {
         return;
       }
       otpControl('_success_message').hide();
-      $('.verificationCode_li').addClass('none');
+      $('.emailVerificationCode_li').addClass('none');
       $(EMAIL.control).addClass('none');
       $('.email_li').addClass('none');
       applyPasswordStepCopy();
