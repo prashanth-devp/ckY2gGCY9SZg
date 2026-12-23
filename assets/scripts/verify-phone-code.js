@@ -161,6 +161,27 @@ $(document).ready(function () {
     }, true);
   })();
 
+  // Pressing Enter in the code field would otherwise trigger the form's implicit submission
+  // (the hidden/disabled #continue), so nothing visible happens. Route Enter to the Verify code
+  // button instead - a real click, so it runs exactly the same path as clicking it: B2C's own
+  // verify handler, blockEmptyCodeVerify above, and the auto-advance handler below.
+  (function enterSubmitsVerifyCode() {
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      var codeInput = document.getElementById('verificationCode');
+      if (!codeInput || e.target !== codeInput) return;
+
+      var btn = document.getElementById('phoneVerificationControl_but_verify_code');
+      if (!btn || !$(btn).is(':visible') || btn.disabled || btn.getAttribute('aria-disabled') === 'true') {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      btn.click();
+    }, true);
+  })();
+
   function checkVerificationState() {
     var changeBtn = document.getElementById('phoneVerificationControl_but_change_claims');
     if (changeBtn && changeBtn.style.display !== 'none' && changeBtn.getAttribute('aria-hidden') !== 'true') {
