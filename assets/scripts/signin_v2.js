@@ -421,6 +421,13 @@ function setupIdentifierFirst(elements) {
   }
 
   if (carriedSignInError) {
+    // history.back() can restore the identifier step with the field empty; refill it from the
+    // number we carried to the OTP page so the user isn't asked to retype it.
+    try {
+      const carriedPhone = sessionStorage.getItem(COLLECTED_PHONE_KEY) || '';
+      sessionStorage.removeItem(COLLECTED_PHONE_KEY);
+      if (carriedPhone && !signInName.value.trim()) signInName.value = carriedPhone;
+    } catch (e) {}
     // Re-format a carried-back phone number for display on the identifier step.
     if (signInName.value && !/[a-zA-Z@]/.test(signInName.value)) {
       const national = nationalDigits(signInName.value);

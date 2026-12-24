@@ -32,13 +32,13 @@
     // with an inline `display:none` (not the `.none` class), so we must test real
     // visibility (offsetParent is null when the element or an ancestor is hidden);
     // a `:not(.none)` check false-matches the hidden row and bails before filling.
-    var codeLi = document.querySelector('.verificationCode_li, .otpCode_li');
+    var codeLi = document.querySelector('.verificationCode_li');
     if (codeLi && codeLi.offsetParent !== null) {
       clearInterval(timer);
       return;
     }
 
-    var phone = document.querySelector('#phone, #phoneNumberReadOnly');
+    var phone = document.getElementById('phone');
     if (phone && phone.value !== e164) {
       setNativeValue(phone, e164);
     }
@@ -73,7 +73,7 @@
 
   function visibleErrorText() {
     var els = [
-      document.querySelector('#phoneVerificationControl_error_message, #phoneVerificationControlCustomOtp_error_message'),
+      document.getElementById('phoneVerificationControl_error_message'),
       document.querySelector('.pageLevel .error'),
     ];
     for (var i = 0; i < els.length; i++) {
@@ -91,7 +91,12 @@
     var m = text.match(/(\d+)\s*second/i) || text.match(/try again in\s*(\d+)/i);
     if (m) return 'Too many attempts. Please try again in ' + m[1] + ' seconds.';
     if (/too many/i.test(text)) return 'Too many attempts. Please try again later.';
-    return text || "We couldn't send a verification code. Please try again.";
+    // B2C's own REST-failure text ("The claims exchange 'REST-SendSMSOTP' ... returned HTTP
+    // error response with Code 'InternalServerError'...", "AADB2C90027: ...") is not user copy.
+    if (!text || /claims exchange|AADB2C\d+|HTTP error|InternalServerError|ServiceUnavailable/i.test(text)) {
+      return "We couldn't send a verification code. Please try again.";
+    }
+    return text;
   }
 
   var observeConfig = { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] };
@@ -100,7 +105,7 @@
   // stage is over, so we stop watching (any later verify errors — wrong code,
   // account-not-found — stay on this page, as they should).
   successObserver = new MutationObserver(function () {
-    var codeLi = document.querySelector('.verificationCode_li, .otpCode_li');
+    var codeLi = document.querySelector('.verificationCode_li');
     if (codeLi && codeLi.offsetParent !== null) stopWatching();
   });
   successObserver.observe(document.body, observeConfig);
@@ -110,7 +115,11 @@
     var text = visibleErrorText();
     if (!text) return;
     stopWatching();
-    try { sessionStorage.setItem(ERROR_KEY, buildMessage(text)); } catch (e) {}
+    try {
+      sessionStorage.setItem(ERROR_KEY, buildMessage(text));
+      // Hand the number back too (it was consumed above) so the sign-in screen can refill it.
+      sessionStorage.setItem(KEY, carried);
+    } catch (e) {}
     window.history.back();
   });
   errorObserver.observe(document.body, observeConfig);
