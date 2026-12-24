@@ -70,7 +70,7 @@ $(document).ready(function () {
     return $('[id^="emailVerificationControl"][id$="' + suffix + '"]');
   }
 
-   // Bug 252397: B2C puts a "Change" button on the verified card. It only resets the claim, and
+  // Bug 252397: B2C puts a "Change" button on the verified card. It only resets the claim, and
   // revealCodeStep has already hidden the email row by then, so there is nothing left to change -
   // take it off the page. Only a button still labelled "Change" is hidden, so the "Back" that
   // passwordless-back.js makes out of this same element (verifyMFAEmailPasswordless only) is left
@@ -608,7 +608,7 @@ $(document).ready(function () {
       $passwordInput.css('paddingRight', '36px');
 
       var $eyeIcon = $('<img>', {
-        src: 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye-off.svg',
+        src: 'https://opaleyes.com/adb2c/assets/images/eye-off.svg',
         alt: 'Toggle visibility',
       }).css({
         position: 'absolute',
@@ -628,8 +628,8 @@ $(document).ready(function () {
         $eyeIcon.attr(
           'src',
           visible
-            ? 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye.svg'
-            : 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye-off.svg',
+            ? 'https://opaleyes.com/adb2c/assets/images/eye.svg'
+            : 'https://opaleyes.com/adb2c/assets/images/eye-off.svg',
         );
       });
 
@@ -684,17 +684,14 @@ $(document).ready(function () {
     var rePassword = $('.reenterPassword_li');
     var newPassword = $('.newPassword_li');
 
-    if (!rePassword.length || !newPassword.length) {
-      continueAfterVerification();
-      return;
-    }
+    if (!rePassword.length || !newPassword.length) return;
     if (rePassword.is(':visible')) return;
 
     emailVerificationConfirmed = true;
 
     otpControl('_success_message').hide();
     $('#otp-sent-at').remove();
-    $('.verificationCode_li').addClass('none');
+    $('.emailVerificationCode_li').addClass('none');
     $(EMAIL.control).addClass('none');
     $('.email_li').addClass('none');
     applyPasswordStepCopy();
@@ -957,7 +954,7 @@ $(document).ready(function () {
         return;
       }
       otpControl('_success_message').hide();
-      $('.verificationCode_li').addClass('none');
+      $('.emailVerificationCode_li').addClass('none');
       $(EMAIL.control).addClass('none');
       $('.email_li').addClass('none');
       applyPasswordStepCopy();
