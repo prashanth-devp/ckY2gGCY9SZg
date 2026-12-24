@@ -4,9 +4,11 @@ $(document).ready(function () {
   // phoneNumberReadOnly / otpCode). B2C prefixes every element id with the control id, so the
   // old hardcoded "#phoneVerificationControl_..." selectors matched nothing on signup: no
   // auto-send, no Enter handling, no auto-continue after verify. Match either control.
-  var CTRL = '#phoneVerificationControl, #phoneVerificationControlCustomOtp';
+  // Phone sign-in can also render "phoneVerificationControlOpalOtp" (backend-issued codes, claims
+  // phone / verificationCode).
+  var CTRL = '#phoneVerificationControl, #phoneVerificationControlCustomOtp, #phoneVerificationControlOpalOtp';
   function ctrlSel(suffix) {
-    return '#phoneVerificationControl' + suffix + ', #phoneVerificationControlCustomOtp' + suffix;
+    return CTRL.split(', ').map(function (id) { return id + suffix; }).join(', ');
   }
   function ctrlEl(suffix) {
     return document.querySelector(ctrlSel(suffix));

@@ -74,6 +74,7 @@
   function visibleErrorText() {
     var els = [
       document.getElementById('phoneVerificationControl_error_message'),
+      document.getElementById('phoneVerificationControlOpalOtp_error_message'),
       document.querySelector('.pageLevel .error'),
     ];
     for (var i = 0; i < els.length; i++) {
