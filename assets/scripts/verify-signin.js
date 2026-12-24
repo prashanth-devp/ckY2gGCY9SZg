@@ -608,7 +608,7 @@ $(document).ready(function () {
       $passwordInput.css('paddingRight', '36px');
 
       var $eyeIcon = $('<img>', {
-        src: 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye-off.svg',
+        src: 'https://opaleyes.com/adb2c/assets/images/eye-off.svg',
         alt: 'Toggle visibility',
       }).css({
         position: 'absolute',
@@ -628,8 +628,8 @@ $(document).ready(function () {
         $eyeIcon.attr(
           'src',
           visible
-            ? 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye.svg'
-            : 'https://prashanth-devp.github.io/ckY2gGCY9SZg/assets/images/eye-off.svg',
+            ? 'https://opaleyes.com/adb2c/assets/images/eye.svg'
+            : 'https://opaleyes.com/adb2c/assets/images/eye-off.svg',
         );
       });
 
@@ -839,41 +839,6 @@ $(document).ready(function () {
     return value && value.indexOf('@') > -1;
   }
 
-  // Set once B2C fires the phone control's SendCode request, i.e. once a click really sent.
-  var phoneSendCodeRequested = false;
-  (function watchPhoneSendCode() {
-    var XHR = window.XMLHttpRequest;
-    if (!XHR || !XHR.prototype || XHR.prototype.opalPhoneSendCodeWatched) return;
-    XHR.prototype.opalPhoneSendCodeWatched = true;
-    var originalOpen = XHR.prototype.open;
-    XHR.prototype.open = function (method, url) {
-      var value = String(url || '');
-      if (/DisplayControlAction/i.test(value) && /SendCode/i.test(value) && /phoneVerificationControl/i.test(value)) {
-        phoneSendCodeRequested = true;
-      }
-      return originalOpen.apply(this, arguments);
-    };
-  })();
-
-  // A click that lands before B2C binds its display-control handler is silently ignored, so
-  // re-click (max 5, 1s apart) until the SendCode request goes out or the code step / an error shows.
-  function autoSendPhoneCode(attempt) {
-    var $error = $('[id^="phoneVerificationControl"][id$="_error_message"]');
-    if (
-      phoneSendCodeRequested ||
-      $('.verificationCode_li').is(':visible') ||
-      ($error.is(':visible') && $error.text().trim())
-    ) {
-      return;
-    }
-    var $btn = $(PHONE.sendCode);
-    if (!$btn.length || attempt > 5) return;
-    $btn.click();
-    setTimeout(function () {
-      autoSendPhoneCode(attempt + 1);
-    }, 1000);
-  }
-
   function handlePhoneVerificationSkip() {
     var $phone = $('#phone');
     var phoneValue = ($phone.val() || '').trim();
@@ -913,11 +878,9 @@ $(document).ready(function () {
       $('.phone_li').addClass('none');
       $('.intro').addClass('none');
       setTimeout(function () {
-        autoSendPhoneCode(1);
+        $(PHONE.sendCode).click();
       }, 300);
       waitForButtonEnabled('continue').then(function (button) {
-        if (phoneContinueStarted) return;
-        phoneContinueStarted = true;
         setTimeout(function () {
           button.click();
         }, 0);
@@ -939,8 +902,6 @@ $(document).ready(function () {
 
     waitForButtonEnabled('continue').then(function (button) {
       clearTimeout(skipTimeout);
-      if (phoneContinueStarted) return;
-      phoneContinueStarted = true;
       setTimeout(function () {
         button.click();
       }, 0);
@@ -951,106 +912,12 @@ $(document).ready(function () {
     });
   }
 
-  // The phone Send button is inserted before B2C fills #phone from the {Claim:phone} default,
-  // so reading the value the moment the button appears saw '' on phone signup and took the
-  // "no phone" path (spinner, then the page with a manual "Send verification code" button).
-  // Wait briefly for the value before deciding.
-  function waitForPhoneValue(timeoutMs) {
-    return new Promise(function (resolve) {
-      var started = Date.now();
-      (function check() {
-        var value = ($('#phone').val() || '').trim();
-        if (value || Date.now() - started >= timeoutMs) {
-          resolve(value);
-          return;
-        }
-        setTimeout(check, 100);
-      })();
-    });
-  }
-
   waitForElement(PHONE.sendCode).then(function () {
     var emailControl = document.querySelector(EMAIL.control);
     var emailVisible = emailControl && $(emailControl).is(':visible');
     if (!emailVisible) {
-      waitForPhoneValue(3000).then(function () {
-        handlePhoneVerificationSkip();
-      });
+      handlePhoneVerificationSkip();
     }
-  });
-
-  // ---- Phone OTP: Enter key + auto-continue after the code is verified ----------------------
-  // Phone pages (e.g. verifyMFAPhoneSignUp) had nothing reacting to the phone control's verified
-  // state: B2C shows "The code has been verified" plus its own "Change" button, while #continue
-  // stays inside the CSS-hidden .buttons row, so the user was stranded on that card.
-  function phoneControlEl(suffix) {
-    return $('[id^="phoneVerificationControl"][id$="' + suffix + '"]');
-  }
-
-  // Enter in the code field = click "Verify code" (same path as a mouse click).
-  document.addEventListener(
-    'keydown',
-    function (e) {
-      if (e.key !== 'Enter' || e.isComposing) return;
-      if (!e.target || e.target.id !== 'verificationCode') return;
-      var btn = phoneControlEl('_but_verify_code')[0];
-      if (!btn || !$(btn).is(':visible') || btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      btn.click();
-    },
-    true,
-  );
-
-  function phoneCodeVerified() {
-    var changeBtn = phoneControlEl('_but_change_claims')[0];
-    return !!(changeBtn && changeBtn.style.display !== 'none' && changeBtn.getAttribute('aria-hidden') !== 'true');
-  }
-
-  function continueReady(button) {
-    return button && !button.disabled && button.getAttribute('aria-disabled') !== 'true';
-  }
-
-  var phoneContinueStarted = false;
-
-  function continueAfterPhoneVerified() {
-    if (phoneContinueStarted || !phoneCodeVerified()) return;
-    phoneContinueStarted = true;
-
-    phoneControlEl('_but_change_claims').hide();
-    phoneControlEl('_success_message').hide();
-    $('.verificationCode_li').addClass('none');
-
-    var started = Date.now();
-    (function tryContinue() {
-      var button = document.getElementById('continue');
-      if (continueReady(button)) {
-        button.click();
-        waitForElementVisible('#claimVerificationServerError').then(function () {
-          // Server rejected the submit (e.g. account already exists): show the card again and
-          // allow another automatic attempt after the user re-verifies.
-          phoneContinueStarted = false;
-          $('#api').show();
-          $('#loading-indicator').remove();
-          $('#attributeVerification > .buttons').css('display', 'flex');
-        });
-        return;
-      }
-      if (Date.now() - started > 5000) {
-        // Never became clickable: reveal the real Continue button rather than leave a dead end.
-        $('#attributeVerification > .buttons').css('display', 'flex');
-        $('#cancel').hide();
-        return;
-      }
-      setTimeout(tryContinue, 150);
-    })();
-  }
-
-  new MutationObserver(continueAfterPhoneVerified).observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['style', 'aria-hidden'],
   });
 
   // Every send - the automatic first one included - goes through beginSend, so the confirmation
