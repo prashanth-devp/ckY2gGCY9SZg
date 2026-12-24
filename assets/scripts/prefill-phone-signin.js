@@ -91,12 +91,7 @@
     var m = text.match(/(\d+)\s*second/i) || text.match(/try again in\s*(\d+)/i);
     if (m) return 'Too many attempts. Please try again in ' + m[1] + ' seconds.';
     if (/too many/i.test(text)) return 'Too many attempts. Please try again later.';
-    // B2C's own REST-failure text ("The claims exchange 'REST-SendSMSOTP' ... returned HTTP
-    // error response with Code 'InternalServerError'...", "AADB2C90027: ...") is not user copy.
-    if (!text || /claims exchange|AADB2C\d+|HTTP error|InternalServerError|ServiceUnavailable/i.test(text)) {
-      return "We couldn't send a verification code. Please try again.";
-    }
-    return text;
+    return text || "We couldn't send a verification code. Please try again.";
   }
 
   var observeConfig = { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] };
@@ -115,11 +110,7 @@
     var text = visibleErrorText();
     if (!text) return;
     stopWatching();
-    try {
-      sessionStorage.setItem(ERROR_KEY, buildMessage(text));
-      // Hand the number back too (it was consumed above) so the sign-in screen can refill it.
-      sessionStorage.setItem(KEY, carried);
-    } catch (e) {}
+    try { sessionStorage.setItem(ERROR_KEY, buildMessage(text)); } catch (e) {}
     window.history.back();
   });
   errorObserver.observe(document.body, observeConfig);
